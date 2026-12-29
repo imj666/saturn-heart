@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>heart.PROTOCOL_v2.0</title>
+  <!-- Telegram Web App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Courier New', Courier, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Fullscreen container */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      overflow: hidden;
+    }
+
+    /* Initial Terminal Screen */
+    #terminal-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 0 8vw;
+      background-color: #000000;
+      cursor: pointer;
+      z-index: 10;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    #terminal-screen.hidden {
+      opacity: 0;
+      transform: scale(0.98);
+      pointer-events: none;
+    }
+
+    .term-inner {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+    }
+
+    .sys-line {
+      color: #e05a6d;
+      font-size: clamp(13px, 3.6vw, 16px);
+      line-height: 1.5;
+      letter-spacing: 0.2px;
+      margin-bottom: 10px;
+      text-shadow: 0 0 8px rgba(224, 90, 109, 0.35);
+    }
+
+    .status-line {
+      font-size: clamp(13px, 3.6vw, 16px);
+      line-height: 1.5;
+      margin-bottom: 26px;
+      color: #d4d4d4;
+    }
+
+    .status-ready {
+      color: #34d399;
+      font-weight: 700;
+      text-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+    }
+
+    .prompt-line {
+      color: #f3f4f6;
+      font-size: clamp(14px, 3.8vw, 17px);
+      font-style: italic;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    .secret-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 26px;
+      background: linear-gradient(135deg, #8b0024 0%, #a8002f 50%, #7a001f 100%);
+      border: 1.5px solid #ff3366;
+      border-radius: 3px;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: clamp(13px, 3.6vw, 15px);
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 51, 102, 0.35), inset 0 0 10px rgba(255, 255, 255, 0.08);
+      transition: transform 0.15s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .secret-btn:hover {
+      box-shadow: 0 0 26px rgba(255, 51, 102, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.15);
+      background: linear-gradient(135deg, #a8002f 0%, #c80038 50%, #8b0024 100%);
+    }
+
+    .secret-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secret-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .hint-line {
+      margin-top: 18px;
+      color: #9ca3af;
+      font-size: clamp(11px, 3vw, 13px);
+      letter-spacing: 0.2px;
+    }
+
+    /* Heart Canvas Screen */
+    #heart-screen {
+      position: absolute;
+      inset: 0;
+      background-color: #000000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.9s ease;
+    }
+
+    #heart-screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #heart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Terminal Opening Screen -->
+    <div id="terminal-screen" role="button" aria-label="Открыть послание для Сатурна">
+      <div class="term-inner">
+        <div class="sys-line">[system] Initializing heart.PROTOCOL_v2.0...</div>
+        <div class="status-line">[status] <span class="status-ready">READY</span></div>
+        <div class="prompt-line">&gt; У меня есть кое-что только для тебя, нажми ниже</div>
+        <button id="open-btn" class="secret-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>ДЛЯ САТУРНА</span>
+        </button>
+        <div class="hint-line">(или просто коснитесь экрана)</div>
+      </div>
+    </div>
+
+    <!-- Heart Animation Screen -->
+    <div id="heart-screen">
+      <canvas id="heart-canvas"></canvas>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Safely initialize Telegram Mini App if opened inside Telegram
+      try {
+        if (window.Telegram && window.Telegram.WebApp) {
+          const tg = window.Telegram.WebApp;
+          tg.ready();
+          tg.expand();
+          if (typeof tg.setHeaderColor === 'function') {
+            tg.setHeaderColor('#000000');
+          }
+          if (typeof tg.setBackgroundColor === 'function') {
+            tg.setBackgroundColor('#000000');
+          }
+        }
+      } catch (err) {
+        // Ignore outside Telegram environment
+      }
+
+      const terminalScreen = document.getElementById('terminal-screen');
+      const openBtn = document.getElementById('open-btn');
+      const heartScreen = document.getElementById('heart-screen');
+      const canvas = document.getElementById('heart-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const PHRASES = [
+        "Я тебя люблю",
+        "Я тебе кохаю",
+        "I love you",
+        "Te amo",
+        "Je t'aime",
+        "Ich liebe dich",
+        "Ti amo",
+        "Seni seviyorum",
+        "사랑해",
+        "我爱你",
+        "愛してる",
+        "Kocham cię",
+        "Eu te amo",
+        "Σ' αγαπώ",
+        "Anh yêu em",
+        "Jag älskar dig",
+        "Ik hou van jou",
+        "Aku cinta kamu",
+        "ฉันรักเธอ",
+        "मैं तुमसे प्यार करता हूँ"
+      ];
+
+      // Warm crimson, red, coral-orange, and bright highlight palette
+      const COLORS = [
+        { main: '#ff4d4d', glow: 'rgba(255, 77, 77, 0.72)' },
+        { main: '#ff2a5f', glow: 'rgba(255, 42, 95, 0.72)' },
+        { main: '#ff6b35', glow: 'rgba(255, 107, 53, 0.68)' },
+        { main: '#e63946', glow: 'rgba(230, 57, 70, 0.65)' },
+        { main: '#ff7f50', glow: 'rgba(255, 127, 80, 0.6)' },
+        { main: '#ffd6d6', glow: 'rgba(255, 160, 160, 0.85)' }
+      ];
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let particles = [];
+      let animationStarted = false;
+      let animStartTime = 0;
+      let rafId = null;
+
+      // Timing constants (ms) for each phase
+      const OUTLINE_DURATION = 4200; // Phase 1: trace outline in a loop
+      const FILL_DELAY = 3200;       // Overlap slightly for seamless flow
+      const FILL_DURATION = 4200;    // Phase 2: fill the interior
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (animationStarted) {
+          buildHeartParticles();
+        }
+      }
+
+      // Parametric heart curve
+      function heartPoint(t) {
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y =
+          13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t);
+        return { x, y };
+      }
+
+      // Implicit heart test for interior points (normalized coordinates)
+      function isInsideHeart(nx, ny) {
+        // Flip y for standard math orientation
+        const y = -ny;
+        const a = nx * nx + y * y - 1;
+        return a * a * a - nx * nx * y * y * y <= 0;
+      }
+
+      function randomItem(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function buildHeartParticles() {
+        particles = [];
+        const cx = width / 2;
+        const cy = height / 2;
+
+        // Scale heart comfortably to fit mobile portrait and desktop
+        const minDim = Math.min(width * 0.94, height * 0.88);
+        const scale = minDim / 36;
+        const baseFontSize = Math.max(7.5, Math.min(13.5, minDim * 0.024));
+
+        // 1. Outline particles (ordered around the heart loop)
+        const outlineCount = 54;
+        for (let i = 0; i < outlineCount; i++) {
+          // Start near top-right and loop around smoothly
+          const t = -Math.PI * 0.15 + (i / outlineCount) * Math.PI * 2;
+          const pt = heartPoint(t);
+          const x = cx + pt.x * scale;
+          const y = cy - pt.y * scale;
+          const palette = randomItem(COLORS);
+          const phrase = PHRASES[i % PHRASES.length];
+
+          particles.push({
+            x,
+            y,
+            phrase,
+            color: palette.main,
+            glow: palette.glow,
+            fontSize: baseFontSize * (0.95 + Math.random() * 0.2),
+            isOutline: true,
+            appearAt: (i / outlineCount) * OUTLINE_DURATION,
+            phaseOffset: Math.random() * Math.PI * 2,
+            shimmerSpeed: 1.2 + Math.random() * 1.8,
+            highlight: Math.random() < 0.16
+          });
+        }
+
+        // 2. Interior fill particles (grid-jittered inside the heart shape)
+        const rows = 20;
+        const cols = 10;
+        const fillList = [];
+        const heartHalfW = 16.5 * scale;
+        const heartTop = 14.2 * scale;
+        const heartBottom = 17.2 * scale;
+
+        for (let r = 0; r <= rows; r++) {
+          const rowNorm = r / rows; // 0 (top) to 1 (bottom)
+          const py = cy - heartTop + rowNorm * (heartTop + heartBottom);
+
+          for (let c = 0; c <= cols; c++) {
+            const colNorm = (c / cols) * 2 - 1; // -1 to 1
+            const px = cx + colNorm * heartHalfW;
+
+            // Convert to implicit heart space
+            const nx = (px - cx) / (15.0 * scale);
+            const ny = (py - (cy + 1.1 * scale)) / (14.2 * scale);
+
+            // Keep slightly inside the outline so words don't crowd the border
+            if (isInsideHeart(nx * 1.14, ny * 1.14)) {
+              const jitterX = (Math.random() - 0.5) * scale * 0.85;
+              const jitterY = (Math.random() - 0.5) * scale * 0.45;
+              const distFromCenter = Math.hypot(nx, ny);
+              fillList.push({
+                x: px + jitterX,
+                y: py + jitterY,
+                dist: distFromCenter
+              });
+            }
+          }
+        }
+
+        // Sort fill particles loosely from outer/bottom to inner for a silky fill effect
+        fillList.sort((a, b) => (b.dist - a.dist) + (Math.random() - 0.5) * 0.35);
+
+        fillList.forEach((pt, idx) => {
+          const palette = randomItem(COLORS);
+          const phrase = PHRASES[(idx * 3 + Math.floor(Math.random() * 5)) % PHRASES.length];
+          const progress = idx / Math.max(1, fillList.length);
+          particles.push({
+            x: pt.x,
+            y: pt.y,
+            phrase,
+            color: palette.main,
+            glow: palette.glow,
+            fontSize: baseFontSize * (0.82 + Math.random() * 0.25),
+            isOutline: false,
+            appearAt: FILL_DELAY + progress * FILL_DURATION,
+            phaseOffset: Math.random() * Math.PI * 2,
+            shimmerSpeed: 1.0 + Math.random() * 2.0,
+            highlight: Math.random() < 0.14
+          });
+        });
+      }
+
+      function render(now) {
+        if (!animationStarted) return;
+        const elapsed = now - animStartTime;
+        const tSec = elapsed / 1000;
+
+        ctx.clearRect(0, 0, width, height);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Gentle global heartbeat pulse after outline begins forming
+        const heartPulse = 1 + Math.sin(tSec * 2.1) * 0.018;
+        const cx = width / 2;
+        const cy = height / 2;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(heartPulse, heartPulse);
+        ctx.translate(-cx, -cy);
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (elapsed < p.appearAt) continue;
+
+          const localAge = elapsed - p.appearAt;
+          const fadeIn = Math.min(1, localAge / 650);
+          // Smooth ease-out cubic
+          const eased = 1 - Math.pow(1 - fadeIn, 3);
+
+          // Continuous shimmer/brightness cycle (Phase 3)
+          const shimmer = 0.52 + 0.48 * Math.sin(tSec * p.shimmerSpeed + p.phaseOffset);
+          const alpha = eased * (p.isOutline ? 0.55 + 0.45 * shimmer : 0.35 + 0.65 * shimmer);
+
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          ctx.font = `${p.highlight ? '700' : '500'} ${p.fontSize.toFixed(1)}px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
+
+          // Soft glowing bloom
+          ctx.shadowColor = p.highlight ? 'rgba(255, 220, 220, 0.9)' : p.glow;
+          ctx.shadowBlur = p.highlight ? 14 : 9;
+          ctx.fillStyle = p.highlight && shimmer > 0.72 ? '#ffffff' : p.color;
+
+          ctx.fillText(p.phrase, p.x, p.y);
+        }
+
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+
+        rafId = requestAnimationFrame(render);
+      }
+
+      function startExperience() {
+        if (animationStarted) return;
+        animationStarted = true;
+
+        // Smooth fade out of terminal screen & fade in of heart screen
+        terminalScreen.classList.add('hidden');
+        heartScreen.classList.add('active');
+
+        resizeCanvas();
+        buildHeartParticles();
+        animStartTime = performance.now();
+        rafId = requestAnimationFrame(render);
+      }
+
+      // Click button or anywhere on terminal screen
+      openBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startExperience();
+      });
+      terminalScreen.addEventListener('click', startExperience);
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('beforeunload', () => {
+        if (rafId) cancelAnimationFrame(rafId);
+      });
+
+      // Initial sizing
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
